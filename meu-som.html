@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Meu Som</title>
+<script id="dados-embutidos"></script>
+
+<!--
+============================================================
+  OLÁ, ROGER. DUAS FORMAS DE ADICIONAR MÚSICAS / AULAS:
+============================================================
+
+  FORMA 1 — PELA PÁGINA (a fácil, sem mexer em código):
+    Abra o site e clique no botão "+ Adicionar". Preencha
+    título e link, escolha Música ou Aula, e salve.
+    O navegador do SEU computador memoriza tudo sozinho.
+    Pra remover algo, clique em "Gerenciar".
+    Pra ter uma cópia permanente (ou levar pra outro PC),
+    clique em "Baixar backup" — ele gera um meu-som.html
+    novo com tudo já gravado dentro.
+
+  FORMA 2 — POR AQUI NO CÓDIGO (se você preferir):
+    Edite a CONFIG (título/playlist) e a LISTA logo abaixo.
+    Cada linha é um vídeo. tipo: "musica" ou "aula".
+============================================================
+-->
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --bg:        #100D0A;
+    --bg-2:      #1A1511;
+    --ink:       #EDE4D4;
+    --ink-dim:   #A89A85;
+    --amber:     #E89B3D;   /* cor das Músicas */
+    --teal:      #59B6A6;   /* cor das Aulas de guitarra */
+    --line:      rgba(237,228,212,0.10);
+    --card:      rgba(237,228,212,0.03);
+    --accent:    var(--amber);   /* muda conforme a aba ativa */
+  }
+
+  *{ box-sizing:border-box; margin:0; padding:0; }
+
+  html{ scroll-behavior:smooth; }
+
+  body{
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Hanken Grotesk", system-ui, sans-serif;
+    line-height: 1.5;
+    min-height: 100vh;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ---------- FUNDO ANIMADO (ondas do alto-falante) ---------- */
+  .ambient{
+    position: fixed;
+    inset: 0;
+    z-index: -2;
+    overflow: hidden;
+    background: var(--bg);
+  }
+  /* brilho suave no centro, pra não deixar o fundo "chapado" */
+  .ambient::before{
+    content:"";
+    position:absolute;
+    left:50%; top:50%;
+    width: 70vmax; height: 70vmax;
+    transform: translate(-50%,-50%);
+    background: radial-gradient(circle at center, var(--accent), transparent 60%);
+    opacity: 0.10;
+    transition: background .5s ease;
+  }
+  /* cada anel é uma "onda" que sai do centro e some */
+  .ring{
+    position: absolute;
+    left: 50%; top: 50%;
+    width: 0; height: 0;
+    border-radius: 50%;
+    border: 1.5px solid var(--accent);
+    transform: translate(-50%,-50%);
+    opacity: 0;
+    animation: ripple 7s ease-out infinite;
+    will-change: width, height, opacity;
+  }
+  .ring:nth-child(1){ animation-delay: 0s; }
+  .ring:nth-child(2){ animation-delay: -1.4s; }
+  .ring:nth-child(3){ animation-delay: -2.8s; }
+  .ring:nth-child(4){ animation-delay: -4.2s; }
+  .ring:nth-child(5){ animation-delay: -5.6s; }
+  @keyframes ripple{
+    0%   { width: 0; height: 0; opacity: 0.5; }
+    100% { width: 150vmax; height: 150vmax; opacity: 0; }
+  }
+  /* véu escuro por cima, pra garantir leitura do texto */
+  .veil{
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background:
+      radial-gradient(120% 80% at 50% 0%, transparent 40%, rgba(16,13,10,0.55) 100%),
+      linear-gradient(180deg, rgba(16,13,10,0.25), rgba(16,13,10,0.55));
+    pointer-events: none;
+  }
+
+  /* ---------- ESTRUTURA ---------- */
+  .wrap{
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: clamp(32px,6vw,80px) clamp(20px,5vw,48px) 64px;
+  }
+
+  /* ---------- CABEÇALHO ---------- */
+  header{ margin-bottom: clamp(36px,6vw,60px); }
+  .eyebrow{
+    font-size: 0.72rem;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    color: var(--accent);
+    font-weight: 600;
+    transition: color .5s ease;
+  }
+  h1{
+    font-family: "Fraunces", serif;
+    font-weight: 500;
+    font-size: clamp(2.6rem, 8vw, 4.8rem);
+    line-height: 0.98;
+    letter-spacing: -0.01em;
+    margin: 0.18em 0 0.35em;
+  }
+  h1 em{
+    font-style: italic;
+    color: var(--accent);
+    transition: color .5s ease;
+  }
+  .lede{
+    max-width: 46ch;
+    color: var(--ink-dim);
+    font-size: clamp(1rem,2.2vw,1.12rem);
+  }
+  .playlist-link{
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5em;
+    margin-top: 1.4em;
+    padding: 0.6em 1.1em;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    color: var(--ink);
+    text-decoration: none;
+    font-size: 0.9rem;
+    font-weight: 500;
+    transition: border-color .25s ease, background .25s ease;
+  }
+  .playlist-link:hover{
+    border-color: var(--accent);
+    background: var(--card);
+  }
+  .playlist-link svg{ width:16px; height:16px; }
+
+  /* ---------- CONTROLES (abas + busca) ---------- */
+  .controls{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px 24px;
+    padding-bottom: 18px;
+    margin-bottom: 28px;
+    border-bottom: 1px solid var(--line);
+  }
+  .tabs{ display:flex; gap: 6px; }
+  .tab{
+    font-family: inherit;
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--ink-dim);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    padding: 0.55em 1.1em;
+    cursor: pointer;
+    transition: color .2s ease, background .2s ease, border-color .2s ease;
+  }
+  .tab:hover{ color: var(--ink); }
+  .tab[aria-selected="true"]{
+    color: var(--bg);
+    background: var(--accent);
+  }
+  .tab .dot{
+    display:inline-block; width:7px; height:7px; border-radius:50%;
+    margin-right:0.55em; vertical-align:middle;
+  }
+  .tab[data-tipo="musica"] .dot{ background: var(--amber); }
+  .tab[data-tipo="aula"]   .dot{ background: var(--teal); }
+  .tab[aria-selected="true"] .dot{ background: var(--bg); }
+
+  .search{
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1 1 200px;
+    max-width: 320px;
+  }
+  .search input{
+    width: 100%;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 0.6em 1em;
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 0.9rem;
+    transition: border-color .2s ease;
+  }
+  .search input::placeholder{ color: var(--ink-dim); }
+  .search input:focus{ outline: none; border-color: var(--accent); }
+  .count{
+    font-size: 0.8rem;
+    color: var(--ink-dim);
+    white-space: nowrap;
+  }
+
+  /* ---------- GRADE DE VÍDEOS ---------- */
+  .grid{
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: clamp(16px, 2.5vw, 26px);
+  }
+  .card{
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    overflow: hidden;
+    text-align: left;
+    font-family: inherit;
+    color: inherit;
+    cursor: pointer;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    transition: transform .25s ease, border-color .25s ease, background .25s ease;
+  }
+  .card:hover{
+    transform: translateY(-4px);
+    border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+    background: rgba(237,228,212,0.05);
+  }
+  .card:focus-visible{
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .thumb{
+    position: relative;
+    aspect-ratio: 16 / 9;
+    background: linear-gradient(135deg, var(--bg-2), #241d17);
+    overflow: hidden;
+  }
+  .thumb img{
+    width: 100%; height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .thumb iframe{
+    width: 100%; height: 100%;
+    border: 0; display: block;
+  }
+  .play{
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: linear-gradient(180deg, transparent 40%, rgba(16,13,10,0.55));
+    transition: background .25s ease;
+  }
+  .card:hover .play{ background: linear-gradient(180deg, rgba(16,13,10,0.15), rgba(16,13,10,0.55)); }
+  .play span{
+    width: 52px; height: 52px;
+    border-radius: 50%;
+    background: var(--accent);
+    display: grid; place-items: center;
+    box-shadow: 0 6px 22px rgba(0,0,0,0.4);
+    transition: transform .25s ease;
+  }
+  .card:hover .play span{ transform: scale(1.08); }
+  .play span svg{ width: 20px; height: 20px; margin-left: 2px; fill: var(--bg); }
+
+  .meta{ padding: 14px 16px 18px; }
+  .meta .artist{
+    font-size: 0.72rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent);
+    font-weight: 600;
+    margin-bottom: 0.35em;
+  }
+  .meta .title{
+    font-family: "Fraunces", serif;
+    font-weight: 500;
+    font-size: 1.12rem;
+    line-height: 1.2;
+  }
+
+  /* card de exemplo / link inválido */
+  .card.placeholder{ cursor: default; }
+  .card.placeholder:hover{ transform:none; border-color: var(--line); background: var(--card); }
+  .thumb.empty{
+    display:grid; place-items:center;
+    border-bottom: 1px dashed var(--line);
+  }
+  .thumb.empty .hint{
+    text-align:center; color: var(--ink-dim);
+    font-size: 0.78rem; padding: 0 14px;
+  }
+  .thumb.empty .hint strong{ color: var(--accent); display:block; margin-bottom:0.3em; font-size:1.4rem; }
+
+  .empty-state{
+    grid-column: 1 / -1;
+    text-align: center;
+    color: var(--ink-dim);
+    padding: 48px 0;
+    font-size: 0.95rem;
+  }
+
+  footer{
+    margin-top: 64px;
+    padding-top: 24px;
+    border-top: 1px solid var(--line);
+    color: var(--ink-dim);
+    font-size: 0.82rem;
+  }
+
+  /* ---------- BOTÕES E FERRAMENTAS ---------- */
+  .toolbar{ display:flex; align-items:center; gap:12px; margin-bottom:24px; flex-wrap:wrap; }
+  .toolbar-right{ margin-left:auto; display:flex; gap:8px; }
+  .btn{
+    font-family:inherit; font-size:0.9rem; font-weight:600;
+    border-radius:999px; padding:0.6em 1.15em; cursor:pointer;
+    border:1px solid transparent;
+    transition:background .2s ease, border-color .2s ease, color .2s ease, transform .1s ease;
+  }
+  .btn:active{ transform:scale(.97); }
+  .btn:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+  .btn.primary{ background:var(--accent); color:var(--bg); }
+  .btn.primary:hover{ filter:brightness(1.08); }
+  .btn.primary .plus{ font-weight:700; }
+  .btn.ghost{ background:transparent; color:var(--ink); border-color:var(--line); }
+  .btn.ghost:hover{ background:var(--card); border-color:var(--accent); }
+  .btn.ghost[aria-pressed="true"]{ background:var(--accent); color:var(--bg); border-color:transparent; }
+
+  /* botão de remover que aparece no modo Gerenciar */
+  .card .del{
+    position:absolute; top:8px; right:8px;
+    width:28px; height:28px; border-radius:50%;
+    display:none; place-items:center;
+    background:rgba(16,13,10,0.85); color:var(--ink);
+    border:1px solid var(--line);
+    font-size:1.15rem; line-height:1; cursor:pointer; z-index:3;
+  }
+  .card .del:hover{ background:#7a2620; border-color:#a3382f; color:#fff; }
+  body.managing .card .del{ display:grid; }
+  body.managing .card{ outline:1px dashed var(--line); }
+
+  /* ---------- MODAL DE ADICIONAR ---------- */
+  .modal{
+    position:fixed; inset:0; z-index:50;
+    display:none; place-items:center; padding:20px;
+    background:rgba(8,6,4,0.72);
+    -webkit-backdrop-filter:blur(4px); backdrop-filter:blur(4px);
+  }
+  .modal.open{ display:grid; }
+  .sheet{
+    width:100%; max-width:460px;
+    background:var(--bg-2);
+    border:1px solid var(--line);
+    border-radius:18px; padding:26px 24px;
+    box-shadow:0 30px 80px rgba(0,0,0,0.5);
+  }
+  .sheet-title{ font-family:"Fraunces",serif; font-weight:500; font-size:1.5rem; margin-bottom:18px; }
+  .tipo-toggle{ display:flex; gap:6px; background:var(--card); padding:4px; border-radius:999px; margin-bottom:18px; }
+  .tipo-opt{
+    flex:1; font-family:inherit; font-size:0.9rem; font-weight:600;
+    color:var(--ink-dim); background:transparent; border:0; border-radius:999px;
+    padding:0.6em 0.5em; cursor:pointer; transition:background .2s, color .2s;
+  }
+  .tipo-opt[aria-selected="true"]{ background:var(--accent); color:var(--bg); }
+  .field{ display:block; margin-bottom:14px; }
+  .field span{ display:block; font-size:0.82rem; color:var(--ink-dim); margin-bottom:6px; }
+  .field span em{ font-style:normal; opacity:.7; }
+  .field input{
+    width:100%; background:var(--card); border:1px solid var(--line);
+    border-radius:10px; padding:0.7em 0.9em; color:var(--ink);
+    font-family:inherit; font-size:0.95rem; transition:border-color .2s;
+  }
+  .field input:focus{ outline:none; border-color:var(--accent); }
+  .erro{ color:#e8857a; font-size:0.85rem; min-height:1.2em; margin:2px 0 10px; }
+  .sheet-actions{ display:flex; justify-content:flex-end; gap:10px; margin-top:6px; }
+
+  /* ---------- AVISO RÁPIDO (toast) ---------- */
+  .toast{
+    position:fixed; left:50%; bottom:28px;
+    transform:translateX(-50%) translateY(20px);
+    background:var(--ink); color:var(--bg);
+    font-size:0.88rem; font-weight:600;
+    padding:0.7em 1.2em; border-radius:999px;
+    opacity:0; pointer-events:none; transition:opacity .25s, transform .25s; z-index:60;
+  }
+  .toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+
+  /* ---------- ACESSIBILIDADE ---------- */
+  @media (prefers-reduced-motion: reduce){
+    .ring{ animation: none; opacity: 0; }
+    html{ scroll-behavior: auto; }
+  }
+</style>
+</head>
+<body>
+
+<div class="ambient" aria-hidden="true">
+  <span class="ring"></span>
+  <span class="ring"></span>
+  <span class="ring"></span>
+  <span class="ring"></span>
+  <span class="ring"></span>
+</div>
+<div class="veil" aria-hidden="true"></div>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow" id="eyebrow">Espaço pessoal</div>
+    <h1 id="site-title"></h1>
+    <p class="lede" id="site-subtitle"></p>
+    <a class="playlist-link" id="playlist-link" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.6 7.2a2.8 2.8 0 0 0-2-2C17.9 4.8 12 4.8 12 4.8s-5.9 0-7.6.4a2.8 2.8 0 0 0-2 2A29 29 0 0 0 2 12a29 29 0 0 0 .4 4.8 2.8 2.8 0 0 0 2 2c1.7.4 7.6.4 7.6.4s5.9 0 7.6-.4a2.8 2.8 0 0 0 2-2A29 29 0 0 0 22 12a29 29 0 0 0-.4-4.8ZM10 15V9l5.2 3L10 15Z"/></svg>
+      Abrir a playlist no YouTube
+    </a>
+  </header>
+
+  <div class="controls">
+    <div class="tabs" role="tablist" aria-label="Seções">
+      <button class="tab" role="tab" data-tipo="musica" aria-selected="true">
+        <span class="dot"></span>Músicas
+      </button>
+      <button class="tab" role="tab" data-tipo="aula" aria-selected="false">
+        <span class="dot"></span>Aulas de guitarra
+      </button>
+    </div>
+    <div class="search">
+      <input id="search" type="search" placeholder="Buscar por título ou artista…" aria-label="Buscar">
+    </div>
+    <div class="count" id="count"></div>
+  </div>
+
+  <div class="toolbar">
+    <button class="btn primary" id="btn-adicionar"><span class="plus">+</span> Adicionar</button>
+    <div class="toolbar-right">
+      <button class="btn ghost" id="btn-gerenciar" aria-pressed="false">Gerenciar</button>
+      <button class="btn ghost" id="btn-backup" title="Baixa uma cópia do site com suas músicas já gravadas dentro do arquivo">Baixar backup</button>
+    </div>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <footer>
+    Feito pra mim, com Claude Design + Claude Code. Toda música abre o player aqui mesmo ao clicar.
+  </footer>
+</div>
+
+<div class="modal" id="modal" aria-hidden="true">
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="Adicionar vídeo">
+    <h2 class="sheet-title">Adicionar vídeo</h2>
+    <div class="tipo-toggle" role="group" aria-label="Tipo">
+      <button class="tipo-opt" data-tipo="musica" aria-selected="true">Música</button>
+      <button class="tipo-opt" data-tipo="aula" aria-selected="false">Aula de guitarra</button>
+    </div>
+    <label class="field">
+      <span>Link do YouTube</span>
+      <input id="f-link" type="url" placeholder="https://youtu.be/...">
+    </label>
+    <label class="field">
+      <span>Título</span>
+      <input id="f-titulo" type="text" placeholder="Nome da música ou da aula">
+    </label>
+    <label class="field">
+      <span>Artista / tema <em>(opcional)</em></span>
+      <input id="f-artista" type="text" placeholder="Ex.: Pink Floyd — ou Iniciante, Blues…">
+    </label>
+    <p class="erro" id="f-erro" role="alert"></p>
+    <div class="sheet-actions">
+      <button class="btn ghost" id="btn-cancelar">Cancelar</button>
+      <button class="btn primary" id="btn-salvar">Salvar</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* ============================================================
+   1) CONFIGURAÇÃO GERAL DO SITE  (edite à vontade)
+   ============================================================ */
+const CONFIG = {
+  titulo:    "Meu <em>Som</em>",                 // o <em>...</em> deixa a palavra colorida
+  subtitulo: "Um cantinho meu pra guardar músicas que gosto e as aulas de guitarra que vou montando com o tempo.",
+  playlist:  "https://www.youtube.com/playlist?list=COLE_O_LINK_DA_SUA_PLAYLIST"
+};
+
+/* ============================================================
+   2) SUA LISTA DE VÍDEOS  (é só aqui que você mexe no dia a dia)
+   ------------------------------------------------------------
+   Modelo de uma linha:
+     { tipo:"musica", artista:"Nome do artista", titulo:"Nome da música", youtube:"COLE O LINK AQUI" },
+
+   - tipo: "musica"  ou  "aula"
+   - artista: nas aulas, pode usar pra tema/nível (ex.: "Iniciante", "Blues")
+   - youtube: o link normal do vídeo já funciona
+   ============================================================ */
+const LISTA = [
+  // ---------- MÚSICAS ----------
+  { tipo:"musica", artista:"Exemplo", titulo:"Troque por uma música sua", youtube:"https://www.youtube.com/watch?v=dQw4w9WgXcQ" },
+  { tipo:"musica", artista:"Exemplo", titulo:"Outra música de exemplo",   youtube:"https://youtu.be/hTWKbfoikeg" },
+  { tipo:"musica", artista:"Exemplo", titulo:"Mais uma de exemplo",       youtube:"https://www.youtube.com/watch?v=kJQP7kiw5Fk" },
+
+  // ---------- AULAS DE GUITARRA ----------
+  { tipo:"aula", artista:"Iniciante", titulo:"Cole aqui o link da sua aula", youtube:"" },
+  { tipo:"aula", artista:"Blues",     titulo:"Outra aula de exemplo",        youtube:"" },
+];
+
+/* ============================================================
+   DAQUI PRA BAIXO É O MOTOR DO SITE — não precisa mexer.
+   ============================================================ */
+
+// extrai o ID do vídeo a partir de qualquer formato de link do YouTube
+function getYouTubeId(url){
+  if(!url) return null;
+  const m = String(url).match(/(?:youtu\.be\/|v=|\/embed\/|\/shorts\/)([A-Za-z0-9_-]{11})/);
+  return m ? m[1] : null;
+}
+
+const KEY = 'meu-som-dados-v1';
+
+const grid     = document.getElementById('grid');
+const countEl  = document.getElementById('count');
+const searchEl = document.getElementById('search');
+const tabs     = [...document.querySelectorAll('.tab')];
+const toast    = document.getElementById('toast');
+
+let activeTipo = 'musica';
+let query = '';
+let managing = false;
+
+/* ---- dados: a fonte única da verdade do site ---- */
+function novoId(){ return 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+function normalizar(v){
+  return {
+    id: v.id || novoId(),
+    tipo: v.tipo === 'aula' ? 'aula' : 'musica',
+    artista: v.artista || '',
+    titulo: v.titulo || '',
+    youtube: v.youtube || ''
+  };
+}
+function salvar(arr){
+  try{ localStorage.setItem(KEY, JSON.stringify(arr || dados)); }catch(e){}
+}
+function carregarDados(){
+  // 1) o que o navegador já memorizou (suas adições mais recentes) tem prioridade
+  try{
+    const raw = localStorage.getItem(KEY);
+    if(raw){ const a = JSON.parse(raw); if(Array.isArray(a)) return a.map(normalizar); }
+  }catch(e){}
+  // 2) num computador novo, usa o que veio gravado no backup
+  if(Array.isArray(window.__DADOS__)){
+    const a = window.__DADOS__.map(normalizar);
+    salvar(a);
+    return a;
+  }
+  // 3) primeira vez de todas: usa a lista de exemplos
+  return LISTA.map(normalizar);
+}
+let dados = carregarDados();
+
+function setAccent(tipo){
+  document.documentElement.style.setProperty('--accent', tipo === 'aula' ? 'var(--teal)' : 'var(--amber)');
+}
+
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+let toastTimer;
+function mostrarToast(msg){
+  if(!toast) return;
+  toast.textContent = msg;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 2400);
+}
+
+function render(){
+  const termo = query.trim().toLowerCase();
+  const itens = dados.filter(v =>
+    v.tipo === activeTipo &&
+    ((v.titulo||'') + ' ' + (v.artista||'')).toLowerCase().includes(termo)
+  );
+
+  countEl.textContent = itens.length + (itens.length === 1 ? ' item' : ' itens');
+  grid.innerHTML = '';
+
+  if(itens.length === 0){
+    const oque = activeTipo === 'aula' ? 'uma aula' : 'uma música';
+    grid.innerHTML = `<p class="empty-state">Nada por aqui ainda. Clique em <strong>+ Adicionar</strong> pra incluir ${oque}. 🎸</p>`;
+    return;
+  }
+
+  itens.forEach(v => {
+    const id = getYouTubeId(v.youtube);
+    let el;
+
+    if(!id){
+      // sem link válido => card de exemplo
+      el = document.createElement('div');
+      el.className = 'card placeholder';
+      el.innerHTML = `
+        <div class="thumb empty">
+          <div class="hint"><strong>+</strong>Sem link ainda. Use o botão <em>Gerenciar</em> pra remover este exemplo.</div>
+        </div>
+        <div class="meta">
+          <div class="artist">${escapeHtml(v.artista||'')}</div>
+          <div class="title">${escapeHtml(v.titulo||'')}</div>
+        </div>`;
+    } else {
+      el = document.createElement('div');
+      el.className = 'card';
+      el.setAttribute('role', 'button');
+      el.setAttribute('tabindex', '0');
+      el.setAttribute('aria-label', 'Tocar: ' + (v.titulo||'vídeo'));
+      el.innerHTML = `
+        <div class="thumb">
+          <img loading="lazy" alt=""
+               src="https://i.ytimg.com/vi/${id}/maxresdefault.jpg"
+               onerror="this.onerror=null;this.src='https://i.ytimg.com/vi/${id}/hqdefault.jpg'">
+          <div class="play"><span><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span></div>
+        </div>
+        <div class="meta">
+          <div class="artist">${escapeHtml(v.artista||'')}</div>
+          <div class="title">${escapeHtml(v.titulo||'')}</div>
+        </div>`;
+
+      const tocar = () => {
+        const thumb = el.querySelector('.thumb');
+        thumb.innerHTML =
+          `<iframe allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                   referrerpolicy="strict-origin-when-cross-origin"
+                   allowfullscreen
+                   src="https://www.youtube.com/embed/${id}?autoplay=1&rel=0"></iframe>`;
+      };
+      el.addEventListener('click', () => { if(!managing) tocar(); });
+      el.addEventListener('keydown', e => {
+        if((e.key === 'Enter' || e.key === ' ') && !managing){ e.preventDefault(); tocar(); }
+      });
+    }
+
+    // botão de remover (só visível no modo Gerenciar)
+    const del = document.createElement('span');
+    del.className = 'del';
+    del.setAttribute('role', 'button');
+    del.setAttribute('tabindex', '0');
+    del.setAttribute('aria-label', 'Remover ' + (v.titulo||''));
+    del.innerHTML = '&times;';
+    const remover = (e) => {
+      e.stopPropagation();
+      if(confirm('Remover "' + (v.titulo || 'este item') + '"?')){
+        dados = dados.filter(x => x.id !== v.id);
+        salvar();
+        render();
+        mostrarToast('Removido');
+      }
+    };
+    del.addEventListener('click', remover);
+    del.addEventListener('keydown', e => {
+      if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); remover(e); }
+    });
+    el.appendChild(del);
+
+    grid.appendChild(el);
+  });
+}
+
+/* ---- abas ---- */
+tabs.forEach(tab => {
+  tab.addEventListener('click', () => {
+    tabs.forEach(t => t.setAttribute('aria-selected', t === tab ? 'true' : 'false'));
+    activeTipo = tab.dataset.tipo;
+    setAccent(activeTipo);
+    render();
+  });
+});
+
+/* ---- busca ---- */
+searchEl.addEventListener('input', e => { query = e.target.value; render(); });
+
+/* ---- modo Gerenciar (mostra os botões de remover) ---- */
+const btnGerenciar = document.getElementById('btn-gerenciar');
+btnGerenciar.addEventListener('click', () => {
+  managing = !managing;
+  document.body.classList.toggle('managing', managing);
+  btnGerenciar.textContent = managing ? 'Concluir' : 'Gerenciar';
+  btnGerenciar.setAttribute('aria-pressed', managing ? 'true' : 'false');
+});
+
+/* ---- formulário de adicionar ---- */
+const modal    = document.getElementById('modal');
+const fLink    = document.getElementById('f-link');
+const fTitulo  = document.getElementById('f-titulo');
+const fArtista = document.getElementById('f-artista');
+const fErro    = document.getElementById('f-erro');
+const tipoOpts = [...document.querySelectorAll('.tipo-opt')];
+let formTipo = 'musica';
+
+function abrirModal(){
+  formTipo = activeTipo;
+  tipoOpts.forEach(b => b.setAttribute('aria-selected', b.dataset.tipo === formTipo ? 'true' : 'false'));
+  fLink.value = ''; fTitulo.value = ''; fArtista.value = ''; fErro.textContent = '';
+  modal.classList.add('open');
+  setTimeout(() => fLink.focus(), 60);
+}
+function fecharModal(){ modal.classList.remove('open'); }
+
+document.getElementById('btn-adicionar').addEventListener('click', abrirModal);
+document.getElementById('btn-cancelar').addEventListener('click', fecharModal);
+modal.addEventListener('click', e => { if(e.target === modal) fecharModal(); });
+document.addEventListener('keydown', e => {
+  if(e.key === 'Escape' && modal.classList.contains('open')) fecharModal();
+});
+tipoOpts.forEach(b => b.addEventListener('click', () => {
+  formTipo = b.dataset.tipo;
+  tipoOpts.forEach(x => x.setAttribute('aria-selected', x === b ? 'true' : 'false'));
+}));
+
+document.getElementById('btn-salvar').addEventListener('click', () => {
+  const link = fLink.value.trim();
+  const titulo = fTitulo.value.trim();
+  if(!titulo){ fErro.textContent = 'Dê um título pra esse vídeo.'; fTitulo.focus(); return; }
+  if(!getYouTubeId(link)){
+    fErro.textContent = 'Não consegui ler esse link. Cole o link normal do vídeo (watch?v=… ou youtu.be/…).';
+    fLink.focus(); return;
+  }
+  dados.push(normalizar({ tipo: formTipo, artista: fArtista.value.trim(), titulo: titulo, youtube: link }));
+  salvar();
+  fecharModal();
+
+  // pula pra aba do item recém-criado e mostra ele
+  activeTipo = formTipo;
+  tabs.forEach(t => t.setAttribute('aria-selected', t.dataset.tipo === activeTipo ? 'true' : 'false'));
+  setAccent(activeTipo);
+  query = ''; searchEl.value = '';
+  render();
+  mostrarToast(formTipo === 'aula' ? 'Aula adicionada' : 'Música adicionada');
+});
+
+/* ---- baixar backup: gera um meu-som.html novo com tudo gravado dentro ---- */
+document.getElementById('btn-backup').addEventListener('click', () => {
+  fecharModal();
+  if(managing){
+    managing = false;
+    document.body.classList.remove('managing');
+    btnGerenciar.textContent = 'Gerenciar';
+    btnGerenciar.setAttribute('aria-pressed', 'false');
+  }
+  const clone = document.documentElement.cloneNode(true);
+  const s = clone.querySelector('#dados-embutidos');
+  if(s){ s.textContent = 'window.__DADOS__ = ' + JSON.stringify(dados).replace(/</g, '\\u003c') + ';'; }
+  const g = clone.querySelector('#grid'); if(g) g.innerHTML = '';
+  const m = clone.querySelector('#modal'); if(m) m.classList.remove('open');
+
+  const html = '<!DOCTYPE html>\n' + clone.outerHTML;
+  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'meu-som.html';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  mostrarToast('Backup baixado: meu-som.html');
+});
+
+/* ---- preenche o cabeçalho a partir do CONFIG ---- */
+document.getElementById('site-title').innerHTML = CONFIG.titulo;
+document.getElementById('site-subtitle').textContent = CONFIG.subtitulo;
+const pl = document.getElementById('playlist-link');
+if(CONFIG.playlist && !CONFIG.playlist.includes('COLE_O_LINK')){ pl.href = CONFIG.playlist; }
+else { pl.style.display = 'none'; }
+
+document.title = CONFIG.titulo.replace(/<[^>]+>/g, '');
+setAccent(activeTipo);
+render();
+</script>
+</body>
+</html>
